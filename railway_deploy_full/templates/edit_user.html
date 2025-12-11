@@ -1,0 +1,569 @@
+{% extends "base.html" %}
+
+{% block title %}编辑用户 - 银河TG 用户管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-user-edit me-2"></i>
+        编辑用户: {{ user.username }}
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('users') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>返回用户列表
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-user-cog me-2"></i>
+                    用户信息
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <!-- Basic Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="username" class="form-label">
+                                <i class="fas fa-user me-1"></i>
+                                用户名
+                            </label>
+                            <input type="text" class="form-control" id="username" name="username" 
+                                   value="{{ user.username }}" readonly>
+                            <div class="form-text">用户名不可修改</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">
+                                <i class="fas fa-envelope me-1"></i>
+                                邮箱地址
+                            </label>
+                            <input type="email" class="form-control" id="email" name="email"
+                                   value="{{ user.email or '' }}" placeholder="user@example.com">
+                        </div>
+                    </div>
+                    
+                    <!-- Password Reset -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="reset_password" 
+                                       name="reset_password" onchange="togglePasswordFields()">
+                                <label class="form-check-label" for="reset_password">
+                                    <i class="fas fa-key me-1"></i>
+                                    重置用户密码
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-4" id="password_fields" style="display: none;">
+                        <div class="col-md-6">
+                            <label for="new_password" class="form-label">
+                                <i class="fas fa-lock me-1"></i>
+                                新密码
+                            </label>
+                            <input type="password" class="form-control" id="new_password" name="new_password"
+                                   placeholder="请输入新密码">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="confirm_password" class="form-label">
+                                <i class="fas fa-lock me-1"></i>
+                                确认新密码
+                            </label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password"
+                                   placeholder="请再次输入新密码">
+                        </div>
+                    </div>
+                    
+                    <!-- Role and Permissions -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="role" class="form-label">
+                                <i class="fas fa-shield-alt me-1"></i>
+                                用户角色
+                            </label>
+                            <select class="form-select" id="role" name="role" onchange="updateRoleDefaults()">
+                                <option value="trial" {% if user.role.value == 'trial' %}selected{% endif %}>
+                                    试用用户 - 1小时/天，只读权限
+                                </option>
+                                <option value="basic" {% if user.role.value == 'basic' %}selected{% endif %}>
+                                    基础用户 - 3小时/天，基础功能
+                                </option>
+                                <option value="vip" {% if user.role.value == 'vip' %}selected{% endif %}>
+                                    VIP用户 - 8小时/天，大部分功能
+                                </option>
+                                <option value="admin" {% if user.role.value == 'admin' %}selected{% endif %}>
+                                    管理员 - 无限制，所有功能
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="daily_limit" class="form-label">
+                                <i class="fas fa-clock me-1"></i>
+                                日使用限制 (分钟)
+                            </label>
+                            <input type="number" class="form-control" id="daily_limit" name="daily_limit"
+                                   value="{{ user.daily_usage_limit }}" min="1" max="9999">
+                        </div>
+                    </div>
+                    
+                    <!-- Status -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                <i class="fas fa-toggle-on me-1"></i>
+                                账号状态
+                            </label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="is_active" 
+                                       name="is_active" {% if user.is_active %}checked{% endif %}>
+                                <label class="form-check-label" for="is_active">
+                                    启用用户账号
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="max_sessions" class="form-label">
+                                <i class="fas fa-users me-1"></i>
+                                最大并发会话
+                            </label>
+                            <input type="number" class="form-control" id="max_sessions" name="max_sessions"
+                                   value="{{ user.max_concurrent_sessions }}" min="1" max="10">
+                        </div>
+                    </div>
+                    
+                    <!-- License Management -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h6 class="text-muted border-bottom pb-2">
+                                <i class="fas fa-certificate me-2"></i>
+                                许可证管理
+                            </h6>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="license_expires" class="form-label">
+                                <i class="fas fa-calendar-alt me-1"></i>
+                                许可证到期日期
+                            </label>
+                            <input type="date" class="form-control" id="license_expires" name="license_expires"
+                                   value="{{ user.license_expires_at.strftime('%Y-%m-%d') if user.license_expires_at else '' }}">
+                            <div class="form-text">设置许可证到期时间，留空表示无期限</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="clear_license" 
+                                       name="clear_license">
+                                <label class="form-check-label" for="clear_license">
+                                    <i class="fas fa-trash me-1"></i>
+                                    清除许可证到期限制
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Hardware Binding Management -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h6 class="text-muted border-bottom pb-2">
+                                <i class="fas fa-desktop me-2"></i>
+                                硬件设备管理
+                            </h6>
+                        </div>
+                        <div class="col-md-12">
+                            {% if user.hardware_fingerprint %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <strong>设备已绑定:</strong> {{ user.hardware_fingerprint[:32] }}...
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="clear_hardware" 
+                                           name="clear_hardware">
+                                    <label class="form-check-label" for="clear_hardware">
+                                        <i class="fas fa-unlink me-1"></i>
+                                        解除设备绑定
+                                    </label>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="alert alert-secondary">
+                                <i class="fas fa-info-circle me-2"></i>
+                                该用户未绑定硬件设备，首次登录时将自动绑定
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Submit Buttons -->
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('users') }}" class="btn btn-outline-secondary me-md-2">
+                            <i class="fas fa-times me-1"></i>取消
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>保存修改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- User Information Sidebar -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    用户信息
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <p><strong>用户ID:</strong> #{{ user.id }}</p>
+                    <p><strong>创建时间:</strong> {{ user.created_at.strftime('%Y-%m-%d %H:%M') if user.created_at else '未知' }}</p>
+                    <p><strong>更新时间:</strong> {{ user.updated_at.strftime('%Y-%m-%d %H:%M') if user.updated_at else '未知' }}</p>
+                    
+                    {% if user.license_expires_at %}
+                    <p><strong>许可证到期:</strong> 
+                        <span class="{% if user.license_expires_at < now() %}text-danger{% elif (user.license_expires_at - now()).days < 7 %}text-warning{% else %}text-success{% endif %}">
+                            {{ user.license_expires_at.strftime('%Y-%m-%d') }}
+                        </span>
+                    </p>
+                    {% else %}
+                    <p><strong>许可证:</strong> <span class="text-success">无期限</span></p>
+                    {% endif %}
+                    
+                    {% if user.hardware_fingerprint %}
+                    <p><strong>硬件绑定:</strong> 
+                        <span class="text-success">已绑定</span>
+                        <small class="text-muted d-block">{{ user.hardware_fingerprint[:16] }}...</small>
+                    </p>
+                    {% else %}
+                    <p><strong>硬件绑定:</strong> <span class="text-muted">未绑定</span></p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2"></i>
+                    使用统计
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>今日使用:</span>
+                        <strong class="text-info">{{ user_stats.today_usage or 0 }} 分钟</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>日使用限制:</span>
+                        <strong class="text-primary">{{ user.daily_usage_limit }} 分钟</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>总会话数:</span>
+                        <strong class="text-warning">{{ user_stats.total_sessions or 0 }} 次</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>最后登录:</span>
+                        <strong class="text-info">
+                            {% if user_stats.last_login %}
+                                {{ user_stats.last_login.strftime('%m-%d %H:%M') }}
+                            {% else %}
+                                从未登录
+                            {% endif %}
+                        </strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>账号状态:</span>
+                        <strong class="{% if user.is_active %}text-success{% else %}text-danger{% endif %}">
+                            {% if user.is_active %}正常{% else %}禁用{% endif %}
+                        </strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-bolt me-2"></i>
+                    快捷操作
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if user.is_active %}
+                    <button type="button" class="btn btn-outline-warning btn-sm" 
+                            onclick="toggleUserStatus({{ user.id }}, false)">
+                        <i class="fas fa-pause me-2"></i>暂停用户
+                    </button>
+                    {% else %}
+                    <button type="button" class="btn btn-outline-success btn-sm" 
+                            onclick="toggleUserStatus({{ user.id }}, true)">
+                        <i class="fas fa-play me-2"></i>启用用户
+                    </button>
+                    {% endif %}
+                    
+                    <button type="button" class="btn btn-outline-primary btn-sm" 
+                            onclick="resetDailyUsage({{ user.id }})">
+                        <i class="fas fa-refresh me-2"></i>重置今日使用
+                    </button>
+                    
+                    {% if user.hardware_fingerprint %}
+                    <button type="button" class="btn btn-outline-info btn-sm" 
+                            onclick="clearHardwareBinding({{ user.id }})">
+                        <i class="fas fa-unlink me-2"></i>解除设备绑定
+                    </button>
+                    {% endif %}
+                    
+                    <button type="button" class="btn btn-outline-secondary btn-sm" 
+                            onclick="forceLogout({{ user.id }})">
+                        <i class="fas fa-sign-out-alt me-2"></i>强制登出
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    危险操作
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if user.role.value != 'admin' or session.user_id != user.id %}
+                <button type="button" class="btn btn-outline-danger btn-sm w-100" 
+                        onclick="deleteUser({{ user.id }}, '{{ user.username }}')">
+                    <i class="fas fa-trash me-2"></i>删除用户
+                </button>
+                <div class="form-text mt-2">删除后用户无法登录，但历史数据将保留</div>
+                {% else %}
+                <p class="text-muted small mb-0">当前登录用户无法删除自己</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">
+                    <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                    确认删除
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>您确定要删除用户 <strong id="deleteUsername"></strong> 吗？</p>
+                <p class="text-muted small">此操作无法撤销，用户的所有数据将被保留但用户将无法再登录。</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <form id="deleteForm" method="POST" style="display: inline;">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-2"></i>确认删除
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePasswordFields() {
+    const resetCheck = document.getElementById('reset_password');
+    const passwordFields = document.getElementById('password_fields');
+    
+    if (resetCheck.checked) {
+        passwordFields.style.display = 'block';
+        document.getElementById('new_password').required = true;
+        document.getElementById('confirm_password').required = true;
+    } else {
+        passwordFields.style.display = 'none';
+        document.getElementById('new_password').required = false;
+        document.getElementById('confirm_password').required = false;
+        document.getElementById('new_password').value = '';
+        document.getElementById('confirm_password').value = '';
+    }
+}
+
+function updateRoleDefaults() {
+    const roleSelect = document.getElementById('role');
+    const dailyLimitInput = document.getElementById('daily_limit');
+    
+    const role = roleSelect.value;
+    
+    const roleDefaults = {
+        'trial': 60,
+        'basic': 180,
+        'vip': 480,
+        'admin': 9999
+    };
+    
+    if (role && roleDefaults[role]) {
+        if (confirm('是否要应用角色默认设置？')) {
+            dailyLimitInput.value = roleDefaults[role];
+        }
+    }
+}
+
+function deleteUser(userId, username) {
+    document.getElementById('deleteUsername').textContent = username;
+    document.getElementById('deleteForm').action = '/users/' + userId + '/delete';
+    new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+
+// Password confirmation validation
+document.getElementById('confirm_password').addEventListener('input', function() {
+    const password = document.getElementById('new_password').value;
+    const confirmPassword = this.value;
+    
+    if (password && confirmPassword && password !== confirmPassword) {
+        this.setCustomValidity('密码不匹配');
+    } else {
+        this.setCustomValidity('');
+    }
+});
+
+// Quick action functions
+function toggleUserStatus(userId, enable) {
+    const action = enable ? '启用' : '暂停';
+    if (confirm(`确定要${action}该用户吗？`)) {
+        // Create a form and submit
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '';
+        
+        const isActiveInput = document.createElement('input');
+        isActiveInput.type = 'hidden';
+        isActiveInput.name = 'is_active';
+        isActiveInput.value = enable ? 'on' : '';
+        form.appendChild(isActiveInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function resetDailyUsage(userId) {
+    if (confirm('确定要重置该用户今日使用时间吗？')) {
+        fetch('/api/users/' + userId + '/reset_daily_usage', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('今日使用时间已重置');
+                location.reload();
+            } else {
+                alert('重置失败: ' + (data.error || '未知错误'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('重置失败，请重试');
+        });
+    }
+}
+
+function clearHardwareBinding(userId) {
+    if (confirm('确定要解除该用户的硬件设备绑定吗？用户下次登录时会重新绑定设备。')) {
+        // Create a form and submit
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '';
+        
+        const clearHardwareInput = document.createElement('input');
+        clearHardwareInput.type = 'hidden';
+        clearHardwareInput.name = 'clear_hardware';
+        clearHardwareInput.value = 'on';
+        form.appendChild(clearHardwareInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function forceLogout(userId) {
+    if (confirm('确定要强制该用户从所有设备登出吗？')) {
+        fetch('/api/users/' + userId + '/force_logout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('用户已强制登出，所有会话已终止');
+            } else {
+                alert('强制登出失败: ' + (data.error || '未知错误'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('操作失败，请重试');
+        });
+    }
+}
+
+// Form validation
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        // Check if password reset is enabled but fields are empty
+        const resetPassword = document.getElementById('reset_password').checked;
+        const newPassword = document.getElementById('new_password').value;
+        const confirmPassword = document.getElementById('confirm_password').value;
+        
+        if (resetPassword) {
+            if (!newPassword || !confirmPassword) {
+                e.preventDefault();
+                alert('请输入新密码');
+                return false;
+            }
+            
+            if (newPassword !== confirmPassword) {
+                e.preventDefault();
+                alert('两次输入的密码不一致');
+                return false;
+            }
+            
+            if (newPassword.length < 6) {
+                e.preventDefault();
+                alert('密码长度至少6个字符');
+                return false;
+            }
+        }
+        
+        // Check clear options conflicts
+        const clearLicense = document.getElementById('clear_license').checked;
+        const licenseExpires = document.getElementById('license_expires').value;
+        
+        if (clearLicense && licenseExpires) {
+            e.preventDefault();
+            alert('不能同时设置许可证日期和清除许可证');
+            return false;
+        }
+    });
+});
+</script>
+{% endblock %}

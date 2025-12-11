@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 银河TG 用户管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-tachometer-alt me-2"></i>
+        仪表盘
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <span class="badge bg-success">
+                <i class="fas fa-circle me-1"></i>系统运行中
+            </span>
+        </div>
+    </div>
+</div>
+
+{% if stats %}
+<!-- Stats Overview -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small">总用户数</div>
+                        <div class="h3">{{ stats.users.total_users }}</div>
+                    </div>
+                    <div class="h1 opacity-75">
+                        <i class="fas fa-users"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small">本周活跃</div>
+                        <div class="h3">{{ stats.users.active_users_week }}</div>
+                    </div>
+                    <div class="h1 opacity-75">
+                        <i class="fas fa-user-check"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small">今日总使用</div>
+                        <div class="h3">{{ stats.users.today_total_usage }}<small>分钟</small></div>
+                    </div>
+                    <div class="h1 opacity-75">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small">过期许可</div>
+                        <div class="h3">{{ stats.users.expired_licenses }}</div>
+                    </div>
+                    <div class="h1 opacity-75">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Role Distribution Chart -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>
+                    用户角色分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="roleChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list me-2"></i>
+                    角色统计
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for role, count in stats.users.role_distribution.items() %}
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>
+                        {% if role == 'admin' %}
+                            <span class="badge bg-danger me-2">管理员</span>
+                        {% elif role == 'vip' %}
+                            <span class="badge bg-warning me-2">VIP</span>
+                        {% elif role == 'basic' %}
+                            <span class="badge bg-primary me-2">基础</span>
+                        {% elif role == 'trial' %}
+                            <span class="badge bg-secondary me-2">试用</span>
+                        {% endif %}
+                    </span>
+                    <strong>{{ count }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Users -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-history me-2"></i>
+                    最近用户活动
+                </h5>
+                <a href="{{ url_for('users') }}" class="btn btn-sm btn-outline-primary">
+                    查看全部 <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_users %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>用户名</th>
+                                <th>角色</th>
+                                <th>状态</th>
+                                <th>今日使用</th>
+                                <th>许可证</th>
+                                <th>活跃会话</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user_data in recent_users %}
+                            {% set user = user_data.user %}
+                            {% set usage = user_data.usage_summary %}
+                            {% set license = user_data.license_status %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-user-circle text-muted me-2"></i>
+                                        <strong>{{ user.username }}</strong>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if user.role.value == 'admin' %}
+                                        <span class="badge bg-danger">管理员</span>
+                                    {% elif user.role.value == 'vip' %}
+                                        <span class="badge bg-warning">VIP</span>
+                                    {% elif user.role.value == 'basic' %}
+                                        <span class="badge bg-primary">基础</span>
+                                    {% elif user.role.value == 'trial' %}
+                                        <span class="badge bg-secondary">试用</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">激活</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">禁用</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="text-info">
+                                        <i class="fas fa-clock me-1"></i>
+                                        {{ usage.today_minutes }} 分钟
+                                    </span>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ license.message }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">{{ user_data.active_sessions_count }}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-users text-muted" style="font-size: 3rem;"></i>
+                    <p class="text-muted mt-3">暂无用户数据</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+{% if stats %}
+<script>
+// Role distribution pie chart
+const ctx = document.getElementById('roleChart').getContext('2d');
+const roleChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: [
+            {% for role in stats.users.role_distribution.keys() %}
+            {% if role == 'admin' %}'管理员'
+            {% elif role == 'vip' %}'VIP'
+            {% elif role == 'basic' %}'基础'
+            {% elif role == 'trial' %}'试用'
+            {% endif %}{{ ',' if not loop.last }}
+            {% endfor %}
+        ],
+        datasets: [{
+            data: [
+                {% for count in stats.users.role_distribution.values() %}
+                {{ count }}{{ ',' if not loop.last }}
+                {% endfor %}
+            ],
+            backgroundColor: [
+                '#dc3545', '#ffc107', '#0d6efd', '#6c757d'
+            ],
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    padding: 20,
+                    usePointStyle: true
+                }
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

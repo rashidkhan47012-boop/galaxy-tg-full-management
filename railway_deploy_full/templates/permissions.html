@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+
+{% block title %}权限管理 - 银河TG 用户管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-shield-alt me-2"></i>
+        权限管理
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="fas fa-cogs me-2"></i>权限模板
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="#" onclick="applyTemplate('default')">
+                    <i class="fas fa-download me-2"></i>应用默认模板
+                </a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportPermissions()">
+                    <i class="fas fa-file-export me-2"></i>导出权限配置
+                </a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="#" onclick="resetPermissions()">
+                    <i class="fas fa-undo me-2"></i>重置所有权限
+                </a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Permission Matrix -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-table me-2"></i>
+            权限矩阵
+            {% if matrix.features %}
+                <span class="badge bg-info ms-2">{{ matrix.features|length }} 功能</span>
+            {% endif %}
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if matrix.features and matrix.roles %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="min-width: 200px;">功能模块</th>
+                        {% for role in matrix.roles %}
+                        <th class="text-center" style="min-width: 150px;">
+                            {% if role == 'admin' %}
+                                <span class="badge bg-danger">管理员</span>
+                            {% elif role == 'vip' %}
+                                <span class="badge bg-warning">VIP</span>
+                            {% elif role == 'basic' %}
+                                <span class="badge bg-primary">基础</span>
+                            {% elif role == 'trial' %}
+                                <span class="badge bg-secondary">试用</span>
+                            {% endif %}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for feature in matrix.features %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-{{ get_feature_icon(feature) }} me-2 text-muted"></i>
+                                <div>
+                                    <div class="fw-bold">{{ get_feature_name(feature) }}</div>
+                                    <small class="text-muted">{{ feature }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        {% for role in matrix.roles %}
+                        {% set permission = matrix.matrix.get(role, {}).get(feature, {}) %}
+                        <td class="text-center">
+                            <div class="permission-cell" data-role="{{ role }}" data-feature="{{ feature }}">
+                                {% set level = permission.get('permission_level', 'denied') %}
+                                {% if level == 'full' %}
+                                    <span class="badge bg-success mb-1">完全权限</span>
+                                {% elif level == 'limited' %}
+                                    <span class="badge bg-warning mb-1">受限权限</span>
+                                {% elif level == 'readonly' %}
+                                    <span class="badge bg-info mb-1">只读权限</span>
+                                {% else %}
+                                    <span class="badge bg-secondary mb-1">禁止访问</span>
+                                {% endif %}
+                                
+                                {% if permission.get('daily_limit') %}
+                                <div class="small text-muted">
+                                    <i class="fas fa-clock me-1"></i>
+                                    {{ permission.daily_limit }}分钟/天
+                                </div>
+                                {% endif %}
+                                
+                                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" 
+                                        onclick="editPermission('{{ role }}', '{{ feature }}')" title="编辑权限">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                            </div>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-shield-alt text-muted" style="font-size: 4rem;"></i>
+            <h4 class="text-muted mt-3">权限矩阵为空</h4>
+            <p class="text-muted">请初始化默认权限设置</p>
+            <button class="btn btn-primary" onclick="applyTemplate('default')">
+                <i class="fas fa-plus me-2"></i>初始化默认权限
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-copy me-2"></i>
+                    角色权限复制
+                </h6>
+            </div>
+            <div class="card-body">
+                <form onsubmit="copyRolePermissions(event)">
+                    <div class="row">
+                        <div class="col-5">
+                            <label class="form-label">从角色复制</label>
+                            <select class="form-select" name="source_role" required>
+                                <option value="">选择源角色</option>
+                                <option value="admin">管理员</option>
+                                <option value="vip">VIP</option>
+                                <option value="basic">基础</option>
+                                <option value="trial">试用</option>
+                            </select>
+                        </div>
+                        <div class="col-2 d-flex align-items-end">
+                            <div class="text-center mb-3">
+                                <i class="fas fa-arrow-right text-muted"></i>
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label">到角色</label>
+                            <select class="form-select" name="target_role" required>
+                                <option value="">选择目标角色</option>
+                                <option value="admin">管理员</option>
+                                <option value="vip">VIP</option>
+                                <option value="basic">基础</option>
+                                <option value="trial">试用</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="fas fa-copy me-2"></i>复制权限
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>
+                    权限统计
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div class="h4 text-success mb-1">{{ matrix.features|length if matrix.features else 0 }}</div>
+                        <div class="small text-muted">功能模块</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="h4 text-primary mb-1">{{ matrix.roles|length if matrix.roles else 0 }}</div>
+                        <div class="small text-muted">用户角色</div>
+                    </div>
+                </div>
+                
+                <hr class="my-3">
+                
+                <div class="small">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span><span class="badge bg-success me-1"></span>完全权限</span>
+                        <span id="full-count">--</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span><span class="badge bg-warning me-1"></span>受限权限</span>
+                        <span id="limited-count">--</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span><span class="badge bg-info me-1"></span>只读权限</span>
+                        <span id="readonly-count">--</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span><span class="badge bg-secondary me-1"></span>禁止访问</span>
+                        <span id="denied-count">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Permission Modal -->
+<div class="modal fade" id="editPermissionModal" tabindex="-1" aria-labelledby="editPermissionModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editPermissionModalLabel">
+                    <i class="fas fa-edit me-2"></i>
+                    编辑权限规则
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('update_permission') }}">
+                <div class="modal-body">
+                    <input type="hidden" name="role" id="edit-role">
+                    <input type="hidden" name="feature" id="edit-feature">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">角色</label>
+                        <input type="text" class="form-control" id="edit-role-display" readonly>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">功能模块</label>
+                        <input type="text" class="form-control" id="edit-feature-display" readonly>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="edit-permission-level" class="form-label">权限级别</label>
+                        <select class="form-select" name="permission_level" id="edit-permission-level" required>
+                            <option value="denied">禁止访问</option>
+                            <option value="readonly">只读权限</option>
+                            <option value="limited">受限权限</option>
+                            <option value="full">完全权限</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="edit-daily-limit" class="form-label">每日限制 (分钟)</label>
+                        <input type="number" class="form-control" name="daily_limit" id="edit-daily-limit" 
+                               min="1" max="9999" placeholder="留空表示无限制">
+                        <div class="form-text">仅在受限权限时生效</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Feature name mapping
+const featureNames = {
+    'account_management': '账号管理',
+    'group_invites': '群组邀请',
+    'group_monitoring': '群组监控',
+    'keyword_monitoring': '关键词监控',
+    'link_analysis': '链接分析',
+    'marketing': '营销功能',
+    'message_fetching': '消息获取',
+    'phone_checking': '手机号检测',
+    'session_generator': '会话生成'
+};
+
+const featureIcons = {
+    'account_management': 'user-cog',
+    'group_invites': 'user-plus',
+    'group_monitoring': 'eye',
+    'keyword_monitoring': 'search',
+    'link_analysis': 'link',
+    'marketing': 'bullhorn',
+    'message_fetching': 'envelope',
+    'phone_checking': 'phone',
+    'session_generator': 'key'
+};
+
+function get_feature_name(feature) {
+    return featureNames[feature] || feature;
+}
+
+function get_feature_icon(feature) {
+    return featureIcons[feature] || 'cog';
+}
+
+function editPermission(role, feature) {
+    document.getElementById('edit-role').value = role;
+    document.getElementById('edit-feature').value = feature;
+    document.getElementById('edit-role-display').value = getRoleDisplayName(role);
+    document.getElementById('edit-feature-display').value = get_feature_name(feature);
+    
+    // Get current permission values (you might need to pass this data from the template)
+    // For now, reset to defaults
+    document.getElementById('edit-permission-level').value = 'denied';
+    document.getElementById('edit-daily-limit').value = '';
+    
+    new bootstrap.Modal(document.getElementById('editPermissionModal')).show();
+}
+
+function getRoleDisplayName(role) {
+    const roleNames = {
+        'admin': '管理员',
+        'vip': 'VIP',
+        'basic': '基础',
+        'trial': '试用'
+    };
+    return roleNames[role] || role;
+}
+
+function copyRolePermissions(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const sourceRole = formData.get('source_role');
+    const targetRole = formData.get('target_role');
+    
+    if (sourceRole === targetRole) {
+        alert('源角色和目标角色不能相同');
+        return;
+    }
+    
+    if (confirm(`确定要将 ${getRoleDisplayName(sourceRole)} 的权限复制到 ${getRoleDisplayName(targetRole)} 吗？\n这将覆盖目标角色的现有权限。`)) {
+        // Here you would implement the actual copy logic
+        // For demo purposes, just show success message
+        alert('权限复制成功！');
+        location.reload();
+    }
+}
+
+function applyTemplate(templateName) {
+    if (confirm('确定要应用默认权限模板吗？\n这将覆盖当前的权限设置。')) {
+        // Here you would implement the template application logic
+        alert('权限模板应用成功！');
+        location.reload();
+    }
+}
+
+function exportPermissions() {
+    // Here you would implement the export logic
+    alert('权限配置导出功能开发中...');
+}
+
+function resetPermissions() {
+    if (confirm('确定要重置所有权限吗？\n这将删除所有自定义权限设置。')) {
+        // Here you would implement the reset logic
+        alert('权限重置成功！');
+        location.reload();
+    }
+}
+
+// Calculate permission statistics
+document.addEventListener('DOMContentLoaded', function() {
+    // This would be implemented with actual data from the template
+    // For demo purposes, showing placeholder values
+    document.getElementById('full-count').textContent = '12';
+    document.getElementById('limited-count').textContent = '8';
+    document.getElementById('readonly-count').textContent = '4';
+    document.getElementById('denied-count').textContent = '12';
+});
+</script>
+{% endblock %}

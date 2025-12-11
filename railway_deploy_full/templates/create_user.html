@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+
+{% block title %}新建用户 - 银河TG 用户管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-user-plus me-2"></i>
+        新建用户
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('users') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>返回用户列表
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-user-cog me-2"></i>
+                    用户信息
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <!-- Basic Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="username" class="form-label">
+                                <i class="fas fa-user me-1"></i>
+                                用户名 <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="username" name="username" required
+                                   placeholder="请输入用户名">
+                            <div class="form-text">用户名创建后不可修改</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">
+                                <i class="fas fa-envelope me-1"></i>
+                                邮箱地址
+                            </label>
+                            <input type="email" class="form-control" id="email" name="email"
+                                   placeholder="user@example.com">
+                            <div class="form-text">用于通知和找回密码</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Password -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="password" class="form-label">
+                                <i class="fas fa-lock me-1"></i>
+                                密码 <span class="text-danger">*</span>
+                            </label>
+                            <input type="password" class="form-control" id="password" name="password" required
+                                   placeholder="请输入密码">
+                            <div class="form-text">建议使用8位以上复杂密码</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="confirm_password" class="form-label">
+                                <i class="fas fa-lock me-1"></i>
+                                确认密码 <span class="text-danger">*</span>
+                            </label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" required
+                                   placeholder="请再次输入密码">
+                        </div>
+                    </div>
+                    
+                    <!-- Role and Permissions -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="role" class="form-label">
+                                <i class="fas fa-shield-alt me-1"></i>
+                                用户角色 <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="role" name="role" required onchange="updateRoleDefaults()">
+                                <option value="">请选择角色</option>
+                                <option value="trial">试用用户 - 1小时/天，只读权限</option>
+                                <option value="basic">基础用户 - 3小时/天，基础功能</option>
+                                <option value="vip">VIP用户 - 8小时/天，大部分功能</option>
+                                <option value="admin">管理员 - 无限制，所有功能</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="daily_limit" class="form-label">
+                                <i class="fas fa-clock me-1"></i>
+                                日使用限制 (分钟)
+                            </label>
+                            <input type="number" class="form-control" id="daily_limit" name="daily_limit" 
+                                   value="60" min="1" max="9999">
+                            <div class="form-text">用户每日最大使用时长</div>
+                        </div>
+                    </div>
+                    
+                    <!-- License Settings -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="license_days" class="form-label">
+                                <i class="fas fa-calendar-alt me-1"></i>
+                                许可证天数
+                            </label>
+                            <input type="number" class="form-control" id="license_days" name="license_days"
+                                   value="30" min="1" max="3650">
+                            <div class="form-text">留空表示无限期许可证</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                <i class="fas fa-cog me-1"></i>
+                                其他设置
+                            </label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                                <label class="form-check-label" for="is_active">
+                                    启用用户账号
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Submit Buttons -->
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('users') }}" class="btn btn-outline-secondary me-md-2">
+                            <i class="fas fa-times me-1"></i>取消
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>创建用户
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Role Information Sidebar -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    角色说明
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="role-info" id="role-trial">
+                    <h6 class="text-secondary">
+                        <span class="badge bg-secondary me-2">试用</span>
+                        试用用户
+                    </h6>
+                    <ul class="list-unstyled small">
+                        <li><i class="fas fa-check text-success me-2"></i>1小时/天使用限制</li>
+                        <li><i class="fas fa-check text-success me-2"></i>只读权限</li>
+                        <li><i class="fas fa-check text-success me-2"></i>7天试用期</li>
+                        <li><i class="fas fa-times text-muted me-2"></i>无高级功能</li>
+                    </ul>
+                </div>
+                
+                <div class="role-info" id="role-basic">
+                    <h6 class="text-primary">
+                        <span class="badge bg-primary me-2">基础</span>
+                        基础用户
+                    </h6>
+                    <ul class="list-unstyled small">
+                        <li><i class="fas fa-check text-success me-2"></i>3小时/天使用限制</li>
+                        <li><i class="fas fa-check text-success me-2"></i>基础功能权限</li>
+                        <li><i class="fas fa-check text-success me-2"></i>30天许可证</li>
+                        <li><i class="fas fa-times text-muted me-2"></i>部分高级功能受限</li>
+                    </ul>
+                </div>
+                
+                <div class="role-info" id="role-vip">
+                    <h6 class="text-warning">
+                        <span class="badge bg-warning me-2">VIP</span>
+                        VIP用户
+                    </h6>
+                    <ul class="list-unstyled small">
+                        <li><i class="fas fa-check text-success me-2"></i>8小时/天使用限制</li>
+                        <li><i class="fas fa-check text-success me-2"></i>大部分功能权限</li>
+                        <li><i class="fas fa-check text-success me-2"></i>90天许可证</li>
+                        <li><i class="fas fa-check text-success me-2"></i>优先技术支持</li>
+                    </ul>
+                </div>
+                
+                <div class="role-info" id="role-admin">
+                    <h6 class="text-danger">
+                        <span class="badge bg-danger me-2">管理员</span>
+                        管理员
+                    </h6>
+                    <ul class="list-unstyled small">
+                        <li><i class="fas fa-check text-success me-2"></i>无使用时间限制</li>
+                        <li><i class="fas fa-check text-success me-2"></i>所有功能权限</li>
+                        <li><i class="fas fa-check text-success me-2"></i>用户管理权限</li>
+                        <li><i class="fas fa-check text-success me-2"></i>系统配置权限</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-lightbulb me-2"></i>
+                    创建提示
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <p><strong>用户名规则：</strong></p>
+                    <ul class="mb-3">
+                        <li>只能包含字母、数字、下划线</li>
+                        <li>长度3-20个字符</li>
+                        <li>创建后不可修改</li>
+                    </ul>
+                    
+                    <p><strong>默认设置：</strong></p>
+                    <ul class="mb-0">
+                        <li>新用户默认激活</li>
+                        <li>系统将自动生成硬件指纹</li>
+                        <li>许可证从创建时开始计算</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateRoleDefaults() {
+    const roleSelect = document.getElementById('role');
+    const dailyLimitInput = document.getElementById('daily_limit');
+    const licenseDaysInput = document.getElementById('license_days');
+    
+    const role = roleSelect.value;
+    
+    // Hide all role info divs
+    document.querySelectorAll('.role-info').forEach(div => {
+        div.style.display = 'none';
+    });
+    
+    // Show selected role info
+    if (role) {
+        const roleInfoDiv = document.getElementById('role-' + role);
+        if (roleInfoDiv) {
+            roleInfoDiv.style.display = 'block';
+        }
+    }
+    
+    // Update default values based on role
+    const roleDefaults = {
+        'trial': { dailyLimit: 60, licenseDays: 7 },
+        'basic': { dailyLimit: 180, licenseDays: 30 },
+        'vip': { dailyLimit: 480, licenseDays: 90 },
+        'admin': { dailyLimit: 9999, licenseDays: 365 }
+    };
+    
+    if (role && roleDefaults[role]) {
+        dailyLimitInput.value = roleDefaults[role].dailyLimit;
+        licenseDaysInput.value = roleDefaults[role].licenseDays;
+    }
+}
+
+// Password confirmation validation
+document.getElementById('confirm_password').addEventListener('input', function() {
+    const password = document.getElementById('password').value;
+    const confirmPassword = this.value;
+    
+    if (password !== confirmPassword) {
+        this.setCustomValidity('密码不匹配');
+    } else {
+        this.setCustomValidity('');
+    }
+});
+
+// Initialize role info display
+document.addEventListener('DOMContentLoaded', function() {
+    updateRoleDefaults();
+});
+</script>
+{% endblock %}
